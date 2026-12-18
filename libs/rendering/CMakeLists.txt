@@ -1,57 +1,28 @@
 
-set(DX sources/directx)
-set(IN sources/interface)
-
-add_library(soleil STATIC
-        ${DX}/DirectXInstance.cpp
-        ${DX}/DirectXDevice.cpp
-        ${DX}/DirectXCommandQueue.cpp
-        ${DX}/DirectXSwapchain.cpp
-        ${DX}/DirectXDescriptorHeap.cpp
-        ${DX}/DirectXCpuDescriptorHandle.cpp
-        ${DX}/DirectXResource.cpp
-        ${DX}/DirectXCommandallocator.cpp
-        ${DX}/DirectXCompiler.cpp
-        ${DX}/DirectXShader.cpp
-        ${DX}/DirectXPipelineState.cpp
-        ${DX}/DirectXCommandList.cpp
-        ${DX}/DirectXFence.cpp
-        ${DX}/DirectXRootSignature.cpp
-
-        ${IN}/CommandListType.cpp
-        ${IN}/HeapDescriptorType.cpp
-        ${IN}/LogicOp.cpp
-        ${IN}/InputFormat.cpp
-        ${IN}/FillMode.cpp
-        ${IN}/CullMode.cpp
-        ${IN}/BlendOp.cpp
-        ${IN}/Blend.cpp
-        ${IN}/HeapType.cpp
-        ${IN}/ResourceBarrierFlags.cpp
-        ${IN}/ResourceBarrierType.cpp
-        ${IN}/ResourceDimension.cpp
-        ${IN}/ResourceState.cpp
-        ${IN}/TextureLayout.cpp
-        ${IN}/InputFormat.cpp
-        ${IN}/Resource.cpp
-        ${IN}/PrimitiveTopology.cpp
-
-        sources/InterfaceAllocator.cpp
-)
-
-message("[Soleil] Build pour : ${TARGET_ARCHITECTURE}")
-
-target_include_directories(soleil PUBLIC include PRIVATE ${CMAKE_SOURCE_DIR}/externs/dxc/lib/${TARGET_ARCHITECTURE}/dxcompiler.lib)
-
-target_link_libraries(soleil
-    PRIVATE
-        d3d12.lib
-        dxgi.lib
-        d3dcompiler.lib
-        ${CMAKE_SOURCE_DIR}/externs/dxc/lib/${TARGET_ARCHITECTURE}/dxcompiler.lib
-)
-
-option(RENDERING_BUILD_SANDBOX "Build rendering sandbox executable" ON)
-if(RENDERING_BUILD_SANDBOX)
-    add_subdirectory(sandbox)
+if(WIN32)
+    set(SOLE_DEFAULT_BACKEND "D3D12")
+else()
+    set(SOLE_DEFAULT_BACKEND "Vulkan")
 endif()
+
+set(SOLE_BACKEND "D3D12" CACHE STRING "Backend graphique (D3D12 ou Vulkan)")
+set_property(CACHE SOLE_BACKEND PROPERTY STRINGS D3D12 Vulkan)
+
+if(SOLE_BACKEND STREQUAL "D3D12" AND NOT WIN32)
+    message(FATAL_ERROR "D3D12 est disponible que pour Windows")
+endif()
+
+add_subdirectory(sources/core)
+
+if(SOLE_BACKEND STREQUAL "D3D12")
+    add_subdirectory(backends/d3d12)
+    set(SOLE_BACKEND_TARGET SOLE_D3D12)
+elseif(SOLE_BACKEND STREQUAL "Vulkan")
+    add_subdirectory(backends/vulkan)
+    set(SOLE_BACKEND_TARGET SOLE_D3D12)
+else()
+    message(FATAL_ERROR "SOLE_BACKEND invalid value : ${SOLE_BACKEND}")
+endif()
+
+add_library(SOLE INTERFACE)
+target_link_libraries(SOLE INTERFACE SOLE_CORE ${SOLE_BACKEND_TARGET})
